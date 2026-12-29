@@ -1,4 +1,4 @@
-"""WebLens 命令行入口：第 1 天版本，只做最小抓取。"""
+"""WebLens 命令行入口。"""
 
 from __future__ import annotations
 
@@ -54,6 +54,13 @@ def fetch(url: str, timeout: float) -> requests.Response:
     return requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
 
 
+def _clip(text: str, limit: int = 120) -> str:
+    """终端显示时截断过长的文本；完整内容仍保存在 Finding 中。"""
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "…"
+
+
 def print_findings(findings: list[Finding]) -> None:
     """把检查结果打印成人类可读的终端文本。"""
     print("\n检查结果：")
@@ -61,7 +68,7 @@ def print_findings(findings: list[Finding]) -> None:
         tag = "PASS" if finding.passed else "FAIL"
         print(f"  [{tag}] [{finding.severity.value.upper()}] {finding.title}")
         if finding.evidence:
-            print(f"    证据: {finding.evidence}")
+            print(f"    证据: {_clip(finding.evidence)}")
         if finding.description:
             print(f"    说明: {finding.description}")
         if finding.remediation:

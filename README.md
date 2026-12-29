@@ -4,13 +4,13 @@
 
 WebLens 只做“看”的事情：读取目标返回的 HTTP 响应头、Cookie 标志、TLS 证书和公开配置文件，找出常见的安全配置问题，并给出可操作的修复建议。它不发送攻击载荷，不尝试绕过认证，也不做暴力破解。
 
-> 学习项目 · 当前进度：第 2 天（检查框架 + 第一个 HSTS 检查项）
+> 学习项目 · 当前进度：第 3 天（6 个 HTTP 安全响应头检查项）
 
 ## 功能规划
 
 - [x] 抓取目标并展示状态码、响应头、重定向链
 - [x] HSTS 检查（缺失 / max-age 无效 / 已启用）
-- [ ] 其他 HTTP 安全响应头检查（CSP / X-Content-Type-Options / X-Frame-Options / Referrer-Policy / Permissions-Policy）
+- [x] HTTP 安全响应头检查（CSP / X-Content-Type-Options / X-Frame-Options 或 CSP frame-ancestors / Referrer-Policy / Permissions-Policy）
 - [ ] Cookie 安全标志检查（Secure / HttpOnly / SameSite）
 - [ ] HTTPS 重定向与 TLS 证书检查（到期时间、协议版本）
 - [ ] 信息泄露检查（Server、X-Powered-By 等）
@@ -70,16 +70,20 @@ python -m weblens example.com
 
 检查结果：
   [FAIL] [MEDIUM] 缺少 Strict-Transport-Security (HSTS) 响应头
-    证据: 响应头中未出现 Strict-Transport-Security
-    说明: HSTS 告诉浏览器在一段时间内只能通过 HTTPS 访问本站，...
-    建议: 在 HTTPS 响应中添加：Strict-Transport-Security: max-age=31536000; ...
+  [FAIL] [MEDIUM] 缺少 Content-Security-Policy (CSP) 响应头
+  [FAIL] [LOW] 缺少 X-Content-Type-Options 响应头
+  [FAIL] [MEDIUM] 缺少防点击劫持响应头
+  [FAIL] [LOW] 缺少 Referrer-Policy 响应头
+  [FAIL] [LOW] 缺少 Permissions-Policy 响应头
 
-汇总: 通过 0 项，未通过 1 项
+汇总: 通过 0 项，未通过 6 项
 
 响应头：
   Content-Type: text/html; charset=UTF-8
   ...
 ```
+
+（终端会为每条结果打印证据、说明和修复建议，上面只截取了标题行。）
 
 ## 使用须知
 
