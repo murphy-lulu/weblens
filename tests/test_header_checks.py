@@ -20,6 +20,7 @@ def make_response(headers: dict[str, str] | None = None) -> requests.Response:
     """构造一个只带响应头的假响应。"""
     response = requests.Response()
     response.status_code = 200
+    response.url = "https://example.com/"
     response.headers = CaseInsensitiveDict(headers or {})
     return response
 
@@ -136,12 +137,15 @@ def test_all_builtin_checks_pass_with_all_headers() -> None:
 
     findings = run_checks(make_response(headers))
 
-    assert len(findings) == 6
+    assert len(findings) == 10
     assert all(finding.passed for finding in findings)
 
 
-def test_empty_response_fails_all_builtin_checks() -> None:
+def test_empty_headers_fail_all_header_checks() -> None:
     findings = run_checks(make_response({}))
+    header_findings = [
+        finding for finding in findings if finding.check_id.startswith("header.")
+    ]
 
-    assert len(findings) == 6
-    assert all(finding.passed is False for finding in findings)
+    assert len(header_findings) == 6
+    assert all(finding.passed is False for finding in header_findings)

@@ -13,6 +13,7 @@ def make_response(headers: dict[str, str] | None = None) -> requests.Response:
     """构造一个只带响应头的假响应。"""
     response = requests.Response()
     response.status_code = 200
+    response.url = "https://example.com/"
     response.headers = CaseInsensitiveDict(headers or {})
     return response
 
@@ -54,3 +55,14 @@ def test_zero_or_missing_max_age_fails() -> None:
 
         assert findings[0].passed is False
         assert findings[0].severity is Severity.MEDIUM
+
+
+def test_hsts_header_over_http_is_ignored() -> None:
+    response = make_response({"Strict-Transport-Security": "max-age=31536000"})
+    response.url = "http://example.com/"
+
+    finding = check_hsts(response)[0]
+
+    assert finding.passed is False
+    assert finding.severity is Severity.MEDIUM
+    assert "HTTPS" in finding.title

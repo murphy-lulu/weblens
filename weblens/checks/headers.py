@@ -37,6 +37,22 @@ def _parse_max_age(value: str) -> int | None:
 
 def check_hsts(response: requests.Response) -> list[Finding]:
     """检查是否启用了有效的 HSTS。"""
+    final_url = getattr(response, "url", "") or ""
+    if not final_url.lower().startswith("https://"):
+        return [
+            Finding(
+                check_id="header.hsts",
+                title="站点未通过 HTTPS 提供服务，HSTS 不生效",
+                severity=Severity.MEDIUM,
+                evidence=f"最终 URL: {final_url or '（未知）'}",
+                description=(
+                    "浏览器会忽略通过明文 HTTP 传输的 HSTS 响应头；"
+                    "没有 HTTPS，HSTS 无法提供保护。"
+                ),
+                remediation="先为站点部署有效的 TLS 证书并强制使用 HTTPS，再配置 HSTS。",
+            )
+        ]
+
     value = response.headers.get(HSTS_HEADER)
 
     if value is None:
