@@ -7,10 +7,11 @@ import sys
 from pathlib import Path
 
 import requests
+import urllib3
 
 from weblens import __version__
 from weblens.report import build_report, render_json, render_text
-from weblens.scanner import run_checks
+from weblens.scanner import scan
 
 # 一个明确标识自己的 User-Agent，方便目标方识别流量来源
 USER_AGENT = f"WebLens/{__version__} (passive security configuration scanner)"
@@ -50,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="text 格式下显示证据、说明、修复建议和响应头",
     )
     parser.add_argument(
+        "--insecure",
+        action="store_true",
+        help="忽略 HTTPS 证书校验错误继续扫描（仅用于已授权的测试目标）",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -67,10 +73,15 @@ def normalize_url(raw: str) -> str:
     return url
 
 
-def fetch(url: str, timeout: float) -> requests.Response:
+def fetch(url: str, timeout: float, verify: bool = True) -> requests.Response:
     """发送一个普通的 GET 请求（只读，不修改目标状态）。"""
     headers = {"User-Agent": USER_AGENT}
-    return requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
+    if not verify:
+        # 证书问题会由 TLS 检查统一报告，这里避免 urllib3 重复输出警告
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    return requests.get(
+        url, headers=headers, timeout=timeout, allow_redirects=True, verify=verify
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -84,12 +95,20 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        response = fetch(url, timeout=args.timeout)
+        response = fetch(url, timeout=args.timeout, verify=not args.insecure)
+    except requests.exceptions.SSLError as exc:
+        print(f"[!] TLS 证书校验失败：{exc}", file=sys.stderr)
+        print(
+            "    如已获授权并需要继续检查，可加 --insecure 重试；"
+            "WebLens 的 TLS 检查仍会报告证书问题。",
+            file=sys.stderr,
+        )
+        return 2
     except requests.RequestException as exc:
         print(f"[!] 请求失败：{exc}", file=sys.stderr)
         return 2
 
-    findings = run_checks(response)
+    findings = scan(response, timeout=args.timeout)
     report = build_report(url, response, findings)
 
     if args.format == "json":

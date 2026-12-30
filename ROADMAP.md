@@ -40,7 +40,7 @@
 
 | 天 | 内容 | 产出 | 状态 |
 |---|---|---|---|
-| D6 | TLS 证书检查：到期时间、证书域名、TLS 版本 | TLS 检查模块 | [ ] |
+| D6 | TLS 证书与协议检查：到期时间、主机名校验、TLS 版本 + `--insecure` 逃生开关 | TLS 检查模块与测试 | [x] |
 | D7 | 信息泄露检查（Server / X-Powered-By）+ 公开配置文件（security.txt、robots.txt） | 3 个检查项 | [ ] |
 | D8 | CORS 配置的被动观察 | CORS 检查模块 | [ ] |
 | D9 | 风险评分 + Markdown / HTML 报告 | 可交付的精美报告 | [ ] |

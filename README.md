@@ -4,7 +4,7 @@
 
 WebLens 只做“看”的事情：读取目标返回的 HTTP 响应头、Cookie 标志、TLS 证书和公开配置文件，找出常见的安全配置问题，并给出可操作的修复建议。它不发送攻击载荷，不尝试绕过认证，也不做暴力破解。
 
-> 学习项目 · 当前进度：第 5 天（v0.1：文本 + JSON 报告）
+> 学习项目 · 当前进度：第 6 天（TLS 证书与协议检查）
 
 ## 功能规划
 
@@ -13,7 +13,7 @@ WebLens 只做“看”的事情：读取目标返回的 HTTP 响应头、Cookie
 - [x] HTTP 安全响应头检查（CSP / X-Content-Type-Options / X-Frame-Options 或 CSP frame-ancestors / Referrer-Policy / Permissions-Policy）
 - [x] Cookie 安全标志检查（Secure / HttpOnly / SameSite）
 - [x] HTTP → HTTPS 重定向检查（HSTS 仅在 HTTPS 响应中生效）
-- [ ] TLS 证书检查（到期时间、证书域名、协议版本）
+- [x] TLS 证书与协议检查（到期时间、主机名校验、TLS 版本）
 - [ ] 信息泄露检查（Server、X-Powered-By 等）
 - [ ] 公开配置文件检查（`security.txt`、`robots.txt`）
 - [ ] CORS 配置检查（只做被动观察）
@@ -77,7 +77,12 @@ python -m weblens https://example.com --format json
 
 # JSON 报告保存到文件（目录会自动创建）
 python -m weblens https://example.com --format json --output reports\example.json
+
+# 目标证书异常时（仅限已获授权的测试目标）：忽略 requests 的证书校验继续扫描
+python -m weblens https://expired.example --insecure
 ```
+
+默认情况下 WebLens 使用系统信任库校验证书，证书过期或域名不匹配时请求会直接失败。加 `--insecure` 可以继续运行，但此时 HTTP 连接不再校验证书；WebLens 的 TLS 检查仍会单独校验证书并报告问题。
 
 JSON 报告包含以下字段：
 
@@ -111,8 +116,10 @@ JSON 报告不包含原始响应头，避免把 Cookie 等敏感值写入文件�
   [PASS] [INFO] 响应未设置 Cookie
   [PASS] [INFO] 响应未设置 Cookie
   [PASS] [INFO] 响应未设置 Cookie
+  [PASS] [INFO] TLS 证书有效且与域名匹配（剩余 54 天）
+  [PASS] [INFO] TLS 协议版本为 TLSv1.3
 
-汇总: 未通过 6 项（HIGH 0 / MEDIUM 3 / LOW 3），通过 4 项，共 10 项
+汇总: 未通过 6 项（HIGH 0 / MEDIUM 3 / LOW 3），通过 6 项，共 12 项
 ```
 
 默认只显示标题与汇总；加 `--verbose` 可查看每条结果的证据、说明、修复建议和原始响应头（`Set-Cookie` 的值会被隐藏为 `<已隐藏>`）。
