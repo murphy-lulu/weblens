@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import requests
 
 from weblens import __version__
-from weblens.models import Finding
+from weblens.report import build_report, render_json, render_text
 from weblens.scanner import run_checks
 
 # 一个明确标识自己的 User-Agent，方便目标方识别流量来源
@@ -29,6 +30,24 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=DEFAULT_TIMEOUT,
         help=f"请求超时时间（秒），默认 {DEFAULT_TIMEOUT:g}",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="报告格式：text（默认，终端可读）或 json",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        metavar="FILE",
+        help="把报告写入文件；不指定时输出到终端",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="text 格式下显示证据、说明、修复建议和响应头",
     )
     parser.add_argument(
         "--version",
@@ -54,33 +73,8 @@ def fetch(url: str, timeout: float) -> requests.Response:
     return requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
 
 
-def _clip(text: str, limit: int = 120) -> str:
-    """终端显示时截断过长的文本；完整内容仍保存在 Finding 中。"""
-    if len(text) <= limit:
-        return text
-    return text[:limit] + "…"
-
-
-def print_findings(findings: list[Finding]) -> None:
-    """把检查结果打印成人类可读的终端文本。"""
-    print("\n检查结果：")
-    for finding in findings:
-        tag = "PASS" if finding.passed else "FAIL"
-        print(f"  [{tag}] [{finding.severity.value.upper()}] {finding.title}")
-        if finding.evidence:
-            print(f"    证据: {_clip(finding.evidence)}")
-        if finding.description:
-            print(f"    说明: {finding.description}")
-        if finding.remediation:
-            print(f"    建议: {finding.remediation}")
-
-    passed = sum(1 for finding in findings if finding.passed)
-    failed = len(findings) - passed
-    print(f"\n汇总: 通过 {passed} 项，未通过 {failed} 项")
-
-
 def main(argv: list[str] | None = None) -> int:
-    """程序主流程，返回退出码：0 成功，2 请求失败。"""
+    """程序主流程，返回退出码：0 成功，2 地址/请求/写入失败。"""
     args = build_parser().parse_args(argv)
 
     try:
@@ -95,22 +89,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[!] 请求失败：{exc}", file=sys.stderr)
         return 2
 
-    print(f"目标      : {url}")
-    print(f"最终 URL  : {response.url}")
-    print(f"状态码    : {response.status_code}")
-    print(f"耗时      : {response.elapsed.total_seconds():.2f} 秒")
-    print(f"响应大小  : {len(response.content)} 字节")
+    findings = run_checks(response)
+    report = build_report(url, response, findings)
 
-    if response.history:
-        print("\n重定向链：")
-        for hop in response.history:
-            location = hop.headers.get("Location", "?")
-            print(f"  {hop.status_code} {hop.url} -> {location}")
+    if args.format == "json":
+        content = render_json(report)
+    else:
+        content = render_text(url, response, findings, verbose=args.verbose)
 
-    print_findings(run_checks(response))
-
-    print("\n响应头：")
-    for name, value in response.headers.items():
-        print(f"  {name}: {value}")
+    if args.output:
+        output_path = Path(args.output).expanduser()
+        try:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(content + "\n", encoding="utf-8")
+        except OSError as exc:
+            print(f"[!] 写入报告失败：{exc}", file=sys.stderr)
+            return 2
+        print(f"报告已写入：{output_path}")
+    else:
+        print(content)
 
     return 0

@@ -4,7 +4,7 @@
 
 WebLens 只做“看”的事情：读取目标返回的 HTTP 响应头、Cookie 标志、TLS 证书和公开配置文件，找出常见的安全配置问题，并给出可操作的修复建议。它不发送攻击载荷，不尝试绕过认证，也不做暴力破解。
 
-> 学习项目 · 当前进度：第 4 天（响应头 + HTTPS + Cookie 检查）
+> 学习项目 · 当前进度：第 5 天（v0.1：文本 + JSON 报告）
 
 ## 功能规划
 
@@ -17,7 +17,9 @@ WebLens 只做“看”的事情：读取目标返回的 HTTP 响应头、Cookie
 - [ ] 信息泄露检查（Server、X-Powered-By 等）
 - [ ] 公开配置文件检查（`security.txt`、`robots.txt`）
 - [ ] CORS 配置检查（只做被动观察）
-- [ ] 终端表格 / JSON / HTML 报告
+- [x] 终端简洁 / 详细输出（`--verbose`）
+- [x] JSON 报告（`--format json` / `--output`）
+- [ ] HTML 报告
 - [x] 单元测试（pytest）
 - [ ] GitHub Actions CI
 
@@ -61,6 +63,34 @@ python -m pytest
 python -m weblens example.com
 ```
 
+## 报告输出
+
+```powershell
+# 默认：终端简洁模式，只列出结果标题和汇总
+python -m weblens https://example.com
+
+# 详细模式：显示每条结果的证据、说明、修复建议和响应头
+python -m weblens https://example.com --verbose
+
+# JSON 输出到终端（适合管道、脚本和其他工具读取）
+python -m weblens https://example.com --format json
+
+# JSON 报告保存到文件（目录会自动创建）
+python -m weblens https://example.com --format json --output reports\example.json
+```
+
+JSON 报告包含以下字段：
+
+| 字段 | 内容 |
+|---|---|
+| `tool` | 工具名称与版本 |
+| `target` | 请求地址、最终地址、状态码 |
+| `scanned_at` | 扫描时间（UTC，ISO 8601） |
+| `summary` | 总数、通过数、未通过数，以及未通过项按 HIGH / MEDIUM / LOW 的统计 |
+| `findings` | 每条结果：编号、标题、级别、是否通过、证据、说明、修复建议 |
+
+JSON 报告不包含原始响应头，避免把 Cookie 等敏感值写入文件。
+
 ## 当前输出示例
 
 ```text
@@ -82,14 +112,10 @@ python -m weblens example.com
   [PASS] [INFO] 响应未设置 Cookie
   [PASS] [INFO] 响应未设置 Cookie
 
-汇总: 通过 4 项，未通过 6 项
-
-响应头：
-  Content-Type: text/html; charset=UTF-8
-  ...
+汇总: 未通过 6 项（HIGH 0 / MEDIUM 3 / LOW 3），通过 4 项，共 10 项
 ```
 
-（终端会为每条结果打印证据、说明和修复建议，上面只截取了标题行。）
+默认只显示标题与汇总；加 `--verbose` 可查看每条结果的证据、说明、修复建议和原始响应头（`Set-Cookie` 的值会被隐藏为 `<已隐藏>`）。
 
 ## 使用须知
 

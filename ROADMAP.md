@@ -32,7 +32,7 @@
 | D2 | 数据模型：`Finding`（检查项、级别、证据、建议）与检查器接口、HSTS 检查、pytest 起步 | 可扩展的检查框架 + 第一个检查项 | [x] |
 | D3 | HTTP 安全响应头检查（CSP、HSTS、X-Content-Type-Options、X-Frame-Options / frame-ancestors、Referrer-Policy、Permissions-Policy） | 6 个检查项 + 测试 | [x] |
 | D4 | HTTPS / 重定向检查 + Cookie 的 Secure / HttpOnly / SameSite 检查 + HSTS 仅 HTTPS 生效修正 | 4 个检查器 + 测试 | [x] |
-| D5 | 终端表格输出 + JSON 报告 + 补齐单元测试 | 第一个可用版本 v0.1 | [ ] |
+| D5 | 终端简洁 / 详细输出 + JSON 报告 + CLI / 报告测试 | 第一个可用版本 v0.1 | [x] |
 
 **本周关键概念**：HTTP 请求与响应、状态码、响应头、Cookie、重定向、什么是“检查器”、单元测试。
 
