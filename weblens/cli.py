@@ -9,12 +9,11 @@ from pathlib import Path
 import requests
 import urllib3
 
-from weblens import __version__
-from weblens.report import build_report, render_json, render_text
+from weblens import USER_AGENT, __version__
+from weblens.html_report import render_html
+from weblens.report import build_report, render_json, render_markdown, render_text
 from weblens.scanner import scan
 
-# 一个明确标识自己的 User-Agent，方便目标方识别流量来源
-USER_AGENT = f"WebLens/{__version__} (passive security configuration scanner)"
 DEFAULT_TIMEOUT = 10.0
 
 
@@ -34,9 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "markdown", "html"),
         default="text",
-        help="报告格式：text（默认，终端可读）或 json",
+        help="报告格式：text（默认）、json、markdown 或 html",
     )
     parser.add_argument(
         "-o",
@@ -61,6 +60,18 @@ def build_parser() -> argparse.ArgumentParser:
         version=f"%(prog)s {__version__}",
     )
     return parser
+
+
+def configure_console_encoding() -> None:
+    """让 Windows 下管道/重定向输出统一使用 UTF-8，避免中文乱码。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
 
 
 def normalize_url(raw: str) -> str:
@@ -108,11 +119,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[!] 请求失败：{exc}", file=sys.stderr)
         return 2
 
-    findings = scan(response, timeout=args.timeout)
+    findings = scan(response, timeout=args.timeout, verify=not args.insecure)
     report = build_report(url, response, findings)
 
     if args.format == "json":
         content = render_json(report)
+    elif args.format == "markdown":
+        content = render_markdown(report)
+    elif args.format == "html":
+        content = render_html(report)
     else:
         content = render_text(url, response, findings, verbose=args.verbose)
 
@@ -129,3 +144,9 @@ def main(argv: list[str] | None = None) -> int:
         print(content)
 
     return 0
+
+
+def console_main() -> int:
+    """console_scripts 入口：先配置输出编码，再运行主流程。"""
+    configure_console_encoding()
+    return main()

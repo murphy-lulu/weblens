@@ -10,7 +10,14 @@ from requests.structures import CaseInsensitiveDict
 
 from weblens import __version__
 from weblens.models import Finding, Severity
-from weblens.report import build_report, render_json, render_text, summarize
+from weblens.report import (
+    build_report,
+    calculate_score,
+    render_json,
+    render_markdown,
+    render_text,
+    summarize,
+)
 
 
 def make_response(headers: dict[str, str] | None = None) -> requests.Response:
@@ -38,6 +45,8 @@ def test_summarize_counts_only_failed_by_severity() -> None:
     assert summary["passed"] == 1
     assert summary["failed"] == 3
     assert summary["failed_by_severity"] == {"high": 1, "medium": 1, "low": 1}
+    assert summary["score"] == 75
+    assert summary["grade"] == "C"
 
 
 def test_build_report_contains_expected_fields() -> None:
@@ -70,6 +79,8 @@ def test_build_report_contains_expected_fields() -> None:
         "passed": 0,
         "failed": 1,
         "failed_by_severity": {"high": 0, "medium": 1, "low": 0},
+        "score": 93,
+        "grade": "A",
     }
     assert report["findings"][0]["check_id"] == "demo"
     assert report["findings"][0]["severity"] == "medium"
@@ -103,6 +114,7 @@ def test_render_text_is_compact_by_default_and_verbose_on_demand() -> None:
     assert "证据E" not in compact
     assert "说明D" not in compact
     assert "未通过 1 项（HIGH 0 / MEDIUM 1 / LOW 0）" in compact
+    assert "评分: 93 / 100（等级 A）" in compact
     assert "响应头：" not in compact
 
     verbose = render_text("https://example.com", response, [finding], verbose=True)
@@ -133,3 +145,53 @@ def test_render_text_shows_redirect_chain() -> None:
     text = render_text("http://example.com", response, [])
 
     assert "301 http://example.com/ -> https://example.com/" in text
+
+
+def test_calculate_score_boundaries() -> None:
+    assert calculate_score([]) == (100, "A")
+    assert calculate_score(
+        [Finding(check_id="a", title="a", severity=Severity.HIGH)]
+    ) == (85, "B")
+    assert calculate_score(
+        [
+            Finding(check_id="a", title="a", severity=Severity.HIGH),
+            Finding(check_id="b", title="b", severity=Severity.MEDIUM),
+            Finding(check_id="c", title="c", severity=Severity.LOW),
+        ]
+    ) == (75, "C")
+    assert calculate_score(
+        [
+            Finding(check_id=str(index), title="high", severity=Severity.HIGH)
+            for index in range(7)
+        ]
+    ) == (0, "F")
+
+
+def test_render_markdown_contains_sections_and_escapes() -> None:
+    failed = Finding(
+        check_id="demo",
+        title="<b>标题</b>",
+        severity=Severity.MEDIUM,
+        evidence="a|b",
+        description="说明",
+        remediation="建议",
+    )
+    passed = Finding(
+        check_id="ok",
+        title="通过项",
+        severity=Severity.INFO,
+        passed=True,
+    )
+    report = build_report(
+        "https://example.com", make_response(), [failed, passed]
+    )
+
+    markdown = render_markdown(report)
+
+    assert "# WebLens 扫描报告" in markdown
+    assert "### [MEDIUM]" in markdown
+    assert "&lt;b&gt;标题&lt;/b&gt;" in markdown
+    assert "<b>" not in markdown
+    assert "a\\|b" in markdown
+    assert "## 通过项（1）" in markdown
+    assert "修复建议" in markdown

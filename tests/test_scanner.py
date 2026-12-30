@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import requests
 import pytest
+import requests
 from requests.structures import CaseInsensitiveDict
 
 from weblens import scanner
@@ -33,9 +33,14 @@ def test_scan_appends_tls_findings_for_https(
         passed=True,
     )
     monkeypatch.setattr(scanner, "check_tls", lambda url, timeout=10.0: [tls_finding])
+    monkeypatch.setattr(
+        scanner,
+        "check_public_files",
+        lambda url, timeout=10.0, verify=True: [],
+    )
     response = make_response("https://example.com/")
 
-    findings = scanner.scan(response, timeout=10.0)
+    findings = scanner.scan(response, timeout=10.0, verify=True)
 
     assert tls_finding in findings
     assert len(findings) == len(scanner.run_checks(response)) + 1
@@ -51,8 +56,13 @@ def test_scan_skips_tls_for_http(
         return []
 
     monkeypatch.setattr(scanner, "check_tls", fake_check_tls)
+    monkeypatch.setattr(
+        scanner,
+        "check_public_files",
+        lambda url, timeout=10.0, verify=True: [],
+    )
     response = make_response("http://example.com/")
 
-    scanner.scan(response, timeout=10.0)
+    scanner.scan(response, timeout=10.0, verify=True)
 
     assert calls == []

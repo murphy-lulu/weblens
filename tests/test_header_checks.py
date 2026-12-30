@@ -5,6 +5,7 @@ from __future__ import annotations
 import requests
 from requests.structures import CaseInsensitiveDict
 
+from weblens.checks import CHECKS
 from weblens.checks.headers import (
     check_csp,
     check_permissions_policy,
@@ -137,7 +138,7 @@ def test_all_builtin_checks_pass_with_all_headers() -> None:
 
     findings = run_checks(make_response(headers))
 
-    assert len(findings) == 10
+    assert len(findings) == len(CHECKS)
     assert all(finding.passed for finding in findings)
 
 

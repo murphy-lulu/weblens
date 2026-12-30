@@ -6,6 +6,11 @@ from weblens.checks.cookies import (
     check_cookie_samesite,
     check_cookie_secure,
 )
+from weblens.checks.cors import check_cors
+from weblens.checks.disclosure import (
+    check_server_header,
+    check_tech_stack_headers,
+)
 from weblens.checks.headers import (
     check_csp,
     check_hsts,
@@ -27,4 +32,7 @@ CHECKS: list[Check] = [
     check_cookie_secure,
     check_cookie_httponly,
     check_cookie_samesite,
+    check_cors,
+    check_server_header,
+    check_tech_stack_headers,
 ]

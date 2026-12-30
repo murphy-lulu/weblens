@@ -9,6 +9,8 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+.coverage
+htmlcov/
 
 # 生成的扫描报告
 reports/

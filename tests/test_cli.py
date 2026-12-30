@@ -24,7 +24,9 @@ def make_response(headers: dict[str, str] | None = None) -> requests.Response:
     return response
 
 
-def fake_scan(response: requests.Response, timeout: float) -> list[Finding]:
+def fake_scan(
+    response: requests.Response, timeout: float, verify: bool = True
+) -> list[Finding]:
     return [
         Finding(
             check_id="demo",
@@ -82,6 +84,36 @@ def test_main_writes_json_report_to_file(
     assert report["summary"]["failed"] == 1
 
 
+def test_main_markdown_output(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = make_response()
+    monkeypatch.setattr(cli, "fetch", lambda url, timeout, verify=True: fake)
+    monkeypatch.setattr(cli, "scan", fake_scan)
+
+    exit_code = cli.main(["https://example.com", "--format", "markdown"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "# WebLens 扫描报告" in captured.out
+    assert "### [LOW] 演示发现" in captured.out
+
+
+def test_main_html_output(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = make_response()
+    monkeypatch.setattr(cli, "fetch", lambda url, timeout, verify=True: fake)
+    monkeypatch.setattr(cli, "scan", fake_scan)
+
+    exit_code = cli.main(["https://example.com", "--format", "html"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert "<!DOCTYPE html>" in captured.out
+    assert "演示发现" in captured.out
+
+
 def test_main_invalid_url_returns_2(capsys: pytest.CaptureFixture[str]) -> None:
     exit_code = cli.main(["ftp://example.com"])
     captured = capsys.readouterr()
@@ -131,7 +163,7 @@ def test_main_insecure_flag_is_passed_to_fetch(
         return make_response()
 
     monkeypatch.setattr(cli, "fetch", fake_fetch)
-    monkeypatch.setattr(cli, "scan", lambda response, timeout: [])
+    monkeypatch.setattr(cli, "scan", lambda response, timeout, verify=True: [])
 
     exit_code = cli.main(["https://example.com", "--insecure"])
 

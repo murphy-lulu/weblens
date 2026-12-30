@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebLens 扫描报告 - https://example.com/</title>
+<style>
+:root {
+  --bg: #eef2f8;
+  --card: #ffffff;
+  --text: #182237;
+  --muted: #667085;
+  --border: #e2e8f0;
+  --high: #dc2626;
+  --high-bg: #fee2e2;
+  --medium: #c2410c;
+  --medium-bg: #ffedd5;
+  --low: #1d4ed8;
+  --low-bg: #dbeafe;
+  --ok: #15803d;
+  --ok-bg: #dcfce7;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top left, #e0ecff 0, transparent 42%), var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  line-height: 1.65;
+}
+.page { max-width: 1080px; margin: 0 auto; padding: 32px 20px 56px; }
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 34px 36px 24px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #0b1220 0%, #172554 55%, #1d4ed8 100%);
+  color: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  right: -70px;
+  top: -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(147, 197, 253, .55), transparent 68%);
+  pointer-events: none;
+}
+.hero-main { position: relative; z-index: 1; min-width: 260px; flex: 1 1 420px; }
+.eyebrow { margin: 0 0 8px; font-size: 12px; letter-spacing: .16em; font-weight: 700; color: #93c5fd; }
+.hero h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.2; letter-spacing: -.02em; }
+.hero-target { margin: 12px 0 0; color: #dbeafe; font-size: 15px; word-break: break-all; }
+.score {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 150px;
+  padding: 14px 20px;
+  border-radius: 18px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.22);
+}
+.score strong { font-size: 44px; line-height: 1; }
+.score span { margin-top: 6px; font-size: 13px; color: #dbeafe; }
+.hero-note {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 100%;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.14);
+  color: #bfdbfe;
+  font-size: 12.5px;
+}
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 18px 0; }
+.meta div { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.meta span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.meta strong { display: block; font-size: 13.5px; font-weight: 600; word-break: break-all; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; margin: 18px 0 26px; }
+.stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat strong { font-size: 28px; line-height: 1.1; }
+.stat span { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .03em; }
+.stat.high strong { color: var(--high); }
+.stat.medium strong { color: var(--medium); }
+.stat.low strong { color: var(--low); }
+.stat.pass strong { color: var(--ok); }
+.stat.fail strong { color: var(--text); }
+.findings h2 { font-size: 20px; margin: 28px 0 12px; }
+.count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 13px;
+  vertical-align: middle;
+}
+.finding {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 5px solid #94a3b8;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin: 12px 0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+}
+.finding.fail.sev-high { border-left-color: var(--high); }
+.finding.fail.sev-medium { border-left-color: var(--medium); }
+.finding.fail.sev-low { border-left-color: var(--low); }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.finding-head h3 { flex: 1 1 100%; margin: 6px 0 0; font-size: 16px; }
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.badge.high { background: var(--high-bg); color: var(--high); }
+.badge.medium { background: var(--medium-bg); color: var(--medium); }
+.badge.low { background: var(--low-bg); color: var(--low); }
+.badge.info { background: #eef2ff; color: #4338ca; }
+.status { font-size: 12px; font-weight: 700; }
+.status.failed { color: var(--high); }
+.status.passed { color: var(--ok); }
+.check-id {
+  margin: 2px 0 10px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.check-id.inline { margin: 0; }
+.block h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: .08em;
+}
+.block pre {
+  margin: 0;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12.5px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.block.remediation {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+}
+.block.remediation p { margin: 4px 0 0; }
+.description { margin: 10px 0 0; color: #344054; }
+.finding.pass { border-left-color: var(--ok); padding: 0; }
+.finding.pass summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  list-style: none;
+}
+.finding.pass summary::-webkit-details-marker { display: none; }
+.pass-title { font-weight: 600; flex: 1 1 auto; }
+.finding-body { padding: 0 18px 16px; }
+.empty {
+  color: var(--muted);
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 18px;
+}
+footer { margin-top: 32px; color: var(--muted); font-size: 12px; text-align: center; }
+footer p { margin: 4px 0; }
+@media (max-width: 640px) {
+  .page { padding: 20px 14px 40px; }
+  .hero { padding: 26px 22px 20px; }
+}
+@media print {
+  body { background: #fff; }
+  .page { max-width: none; padding: 0; }
+  .hero { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .finding, .stat, .meta div { box-shadow: none; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <div class="hero-main">
+      <p class="eyebrow">WEBLENS · PASSIVE WEB SECURITY SCANNER</p>
+      <h1>Web 安全配置扫描报告</h1>
+      <p class="hero-target">https://example.com/</p>
+    </div>
+    <div class="score grade-d">
+      <strong>67</strong>
+      <span>/ 100 · 等级 D</span>
+    </div>
+    <p class="hero-note">评分仅根据未通过项的严重级别扣分，用于快速参考，不能替代人工评估。</p>
+  </header>
+
+  <section class="meta" aria-label="扫描目标信息">
+    <div><span>目标</span><strong>https://example.com</strong></div>
+    <div><span>最终 URL</span><strong>https://example.com/</strong></div>
+    <div><span>HTTP 状态码</span><strong>200</strong></div>
+    <div><span>扫描时间（UTC）</span><strong>2026-12-30T16:07:46.116348+00:00</strong></div>
+  </section>
+
+  <section class="summary" aria-label="结果统计">
+    <div class="stat total"><strong>17</strong><span>检查结果总数</span></div>
+    <div class="stat fail"><strong>7</strong><span>未通过</span></div>
+    <div class="stat high"><strong>0</strong><span>HIGH</span></div>
+    <div class="stat medium"><strong>3</strong><span>MEDIUM</span></div>
+    <div class="stat low"><strong>4</strong><span>LOW</span></div>
+    <div class="stat pass"><strong>10</strong><span>通过</span></div>
+  </section>
+
+  <section class="findings">
+    <h2>未通过项 <span class="count">7</span></h2>
+    
+    <article class="finding fail sev-medium">
+      <div class="finding-head">
+        <span class="badge medium">MEDIUM</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少 Strict-Transport-Security (HSTS) 响应头</h3>
+      </div>
+      <p class="check-id">header.hsts</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 Strict-Transport-Security</pre></div><p class="description">HSTS 告诉浏览器在一段时间内只能通过 HTTPS 访问本站，可以降低 HTTPS 被降级为 HTTP 的风险（例如 SSL 剥离攻击）。</p><div class="block remediation"><h4>修复建议</h4><p>在 HTTPS 响应中添加：Strict-Transport-Security: max-age=31536000; includeSubDomains。启用 includeSubDomains 前请确认所有子域都支持 HTTPS；上线初期可以先用较小的 max-age 逐步验证。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-medium">
+      <div class="finding-head">
+        <span class="badge medium">MEDIUM</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少 Content-Security-Policy (CSP) 响应头</h3>
+      </div>
+      <p class="check-id">header.csp</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 Content-Security-Policy</pre></div><p class="description">CSP 限制页面能加载和执行哪些来源的资源，可降低 XSS 等注入类风险。</p><div class="block remediation"><h4>修复建议</h4><p>按业务需要逐步配置 CSP，例如先使用 default-src &#x27;self&#x27;，再细化 script-src、style-src 等指令；可先在测试环境用 Content-Security-Policy-Report-Only 观察，避免影响线上页面。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-low">
+      <div class="finding-head">
+        <span class="badge low">LOW</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少 X-Content-Type-Options 响应头</h3>
+      </div>
+      <p class="check-id">header.x_content_type_options</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 X-Content-Type-Options</pre></div><p class="description">未禁用浏览器的 MIME 类型嗅探，某些响应内容可能被按不同类型解析，增加安全风险。</p><div class="block remediation"><h4>修复建议</h4><p>添加响应头：X-Content-Type-Options: nosniff。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-medium">
+      <div class="finding-head">
+        <span class="badge medium">MEDIUM</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少防点击劫持响应头</h3>
+      </div>
+      <p class="check-id">header.x_frame_options</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 X-Frame-Options，CSP 中也没有 frame-ancestors 指令</pre></div><p class="description">若页面可被任意站点用 iframe 嵌入，攻击者可能通过点击劫持诱导用户执行操作。</p><div class="block remediation"><h4>修复建议</h4><p>设置 Content-Security-Policy: frame-ancestors &#x27;none&#x27;（或 &#x27;self&#x27;），或添加 X-Frame-Options: DENY / SAMEORIGIN。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-low">
+      <div class="finding-head">
+        <span class="badge low">LOW</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少 Referrer-Policy 响应头</h3>
+      </div>
+      <p class="check-id">header.referrer_policy</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 Referrer-Policy</pre></div><p class="description">未明确限制 Referer 中携带的地址信息，跨站跳转时可能泄露完整 URL 或路径。</p><div class="block remediation"><h4>修复建议</h4><p>添加 Referrer-Policy: strict-origin-when-cross-origin（常用的平衡选项），或根据隐私需求选择 no-referrer 等策略。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-low">
+      <div class="finding-head">
+        <span class="badge low">LOW</span>
+        <span class="status failed">未通过</span>
+        <h3>缺少 Permissions-Policy 响应头</h3>
+      </div>
+      <p class="check-id">header.permissions_policy</p>
+      <div class="block"><h4>证据</h4><pre>响应头中未出现 Permissions-Policy</pre></div><p class="description">未通过 Permissions-Policy 限制摄像头、麦克风、地理位置等浏览器功能；缺少它不会直接造成漏洞，但少了一层最小权限加固。</p><div class="block remediation"><h4>修复建议</h4><p>按业务需要添加 Permissions-Policy，例如 geolocation=(), camera=(), microphone=()，只对确实需要的功能和来源开放。</p></div>
+    </article>
+    
+
+    <article class="finding fail sev-low">
+      <div class="finding-head">
+        <span class="badge low">LOW</span>
+        <span class="status failed">未通过</span>
+        <h3>未发现 security.txt</h3>
+      </div>
+      <p class="check-id">pubfile.security_txt</p>
+      <div class="block"><h4>证据</h4><pre>GET /.well-known/security.txt 返回 HTTP 404</pre></div><p class="description">security.txt 是安全研究者向站点报告漏洞的标准渠道（RFC 9116），有助于建立负责任披露流程。</p><div class="block remediation"><h4>修复建议</h4><p>在 /.well-known/security.txt 发布文件，至少包含 Contact 和 Expires 字段；可参考 RFC 9116。</p></div>
+    </article>
+    
+  </section>
+
+  <section class="findings passed-section">
+    <h2>通过项 <span class="count">10</span></h2>
+    
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">已使用 HTTPS</span>
+        <span class="check-id inline">transport.https</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>最终 URL: https://example.com/</pre></div><p class="description">请求通过 HTTPS 进行。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">响应未设置 Cookie</span>
+        <span class="check-id inline">cookie.secure</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>响应头中未出现 Set-Cookie</pre></div><p class="description">没有需要检查的 Cookie。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">响应未设置 Cookie</span>
+        <span class="check-id inline">cookie.httponly</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>响应头中未出现 Set-Cookie</pre></div><p class="description">没有需要检查的 Cookie。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">响应未设置 Cookie</span>
+        <span class="check-id inline">cookie.samesite</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>响应头中未出现 Set-Cookie</pre></div><p class="description">没有需要检查的 Cookie。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">未观察到 CORS 放行配置</span>
+        <span class="check-id inline">cors.policy</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>响应头中未出现 Access-Control-Allow-Origin</pre></div><p class="description">没有允许浏览器跨域读取响应的 CORS 配置。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">Server 响应头存在但未发现版本号</span>
+        <span class="check-id inline">info.server</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>Server: cloudflare</pre></div><p class="description">响应头暴露了服务器软件名称，但没有明显版本号；仍可评估是否需要隐藏。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">未发现常见技术栈泄露响应头</span>
+        <span class="check-id inline">info.tech_stack</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>未出现 X-Powered-By, X-AspNet-Version, X-AspNetMvc-Version, X-Generator</pre></div><p class="description">未观察到 X-Powered-By 等常见技术栈标识。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">TLS 证书有效且与域名匹配（剩余 54 天）</span>
+        <span class="check-id inline">tls.certificate</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>证书到期时间: 2027-02-22T23:53:08+00:00（54 天后）</pre></div><p class="description">证书链和主机名校验通过，且距离到期还有充足时间。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">TLS 协议版本为 TLSv1.3</span>
+        <span class="check-id inline">tls.protocol</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>协商协议: TLSv1.3</pre></div><p class="description">当前协商的协议版本属于推荐使用的 TLS 1.2 / TLS 1.3。</p></div>
+    </details>
+    
+
+    <details class="finding pass">
+      <summary>
+        <span class="badge info">INFO</span>
+        <span class="status passed">通过</span>
+        <span class="pass-title">未提供 robots.txt</span>
+        <span class="check-id inline">pubfile.robots</span>
+      </summary>
+      <div class="finding-body"><div class="block"><h4>证据</h4><pre>GET /robots.txt 返回 HTTP 404</pre></div><p class="description">robots.txt 是可选文件；站点没有提供它并不构成安全问题。</p></div>
+    </details>
+    
+  </section>
+
+  <footer>
+    <p>由 WebLens 0.1.0 生成。本报告仅反映被动安全配置检查结果，请结合人工验证。</p>
+    <p>请只对已获得授权的目标进行扫描。</p>
+  </footer>
+</main>
+</body>
+</html>
+

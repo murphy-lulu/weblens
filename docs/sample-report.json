@@ -1,0 +1,179 @@
+{
+  "tool": {
+    "name": "WebLens",
+    "version": "0.1.0"
+  },
+  "target": {
+    "requested_url": "https://example.com",
+    "final_url": "https://example.com/",
+    "status_code": 200
+  },
+  "scanned_at": "2026-12-30T16:07:56.691041+00:00",
+  "summary": {
+    "total": 17,
+    "passed": 10,
+    "failed": 7,
+    "failed_by_severity": {
+      "high": 0,
+      "medium": 3,
+      "low": 4
+    },
+    "score": 67,
+    "grade": "D"
+  },
+  "findings": [
+    {
+      "check_id": "header.hsts",
+      "title": "缺少 Strict-Transport-Security (HSTS) 响应头",
+      "severity": "medium",
+      "passed": false,
+      "evidence": "响应头中未出现 Strict-Transport-Security",
+      "description": "HSTS 告诉浏览器在一段时间内只能通过 HTTPS 访问本站，可以降低 HTTPS 被降级为 HTTP 的风险（例如 SSL 剥离攻击）。",
+      "remediation": "在 HTTPS 响应中添加：Strict-Transport-Security: max-age=31536000; includeSubDomains。启用 includeSubDomains 前请确认所有子域都支持 HTTPS；上线初期可以先用较小的 max-age 逐步验证。"
+    },
+    {
+      "check_id": "header.csp",
+      "title": "缺少 Content-Security-Policy (CSP) 响应头",
+      "severity": "medium",
+      "passed": false,
+      "evidence": "响应头中未出现 Content-Security-Policy",
+      "description": "CSP 限制页面能加载和执行哪些来源的资源，可降低 XSS 等注入类风险。",
+      "remediation": "按业务需要逐步配置 CSP，例如先使用 default-src 'self'，再细化 script-src、style-src 等指令；可先在测试环境用 Content-Security-Policy-Report-Only 观察，避免影响线上页面。"
+    },
+    {
+      "check_id": "header.x_content_type_options",
+      "title": "缺少 X-Content-Type-Options 响应头",
+      "severity": "low",
+      "passed": false,
+      "evidence": "响应头中未出现 X-Content-Type-Options",
+      "description": "未禁用浏览器的 MIME 类型嗅探，某些响应内容可能被按不同类型解析，增加安全风险。",
+      "remediation": "添加响应头：X-Content-Type-Options: nosniff。"
+    },
+    {
+      "check_id": "header.x_frame_options",
+      "title": "缺少防点击劫持响应头",
+      "severity": "medium",
+      "passed": false,
+      "evidence": "响应头中未出现 X-Frame-Options，CSP 中也没有 frame-ancestors 指令",
+      "description": "若页面可被任意站点用 iframe 嵌入，攻击者可能通过点击劫持诱导用户执行操作。",
+      "remediation": "设置 Content-Security-Policy: frame-ancestors 'none'（或 'self'），或添加 X-Frame-Options: DENY / SAMEORIGIN。"
+    },
+    {
+      "check_id": "header.referrer_policy",
+      "title": "缺少 Referrer-Policy 响应头",
+      "severity": "low",
+      "passed": false,
+      "evidence": "响应头中未出现 Referrer-Policy",
+      "description": "未明确限制 Referer 中携带的地址信息，跨站跳转时可能泄露完整 URL 或路径。",
+      "remediation": "添加 Referrer-Policy: strict-origin-when-cross-origin（常用的平衡选项），或根据隐私需求选择 no-referrer 等策略。"
+    },
+    {
+      "check_id": "header.permissions_policy",
+      "title": "缺少 Permissions-Policy 响应头",
+      "severity": "low",
+      "passed": false,
+      "evidence": "响应头中未出现 Permissions-Policy",
+      "description": "未通过 Permissions-Policy 限制摄像头、麦克风、地理位置等浏览器功能；缺少它不会直接造成漏洞，但少了一层最小权限加固。",
+      "remediation": "按业务需要添加 Permissions-Policy，例如 geolocation=(), camera=(), microphone=()，只对确实需要的功能和来源开放。"
+    },
+    {
+      "check_id": "transport.https",
+      "title": "已使用 HTTPS",
+      "severity": "info",
+      "passed": true,
+      "evidence": "最终 URL: https://example.com/",
+      "description": "请求通过 HTTPS 进行。",
+      "remediation": ""
+    },
+    {
+      "check_id": "cookie.secure",
+      "title": "响应未设置 Cookie",
+      "severity": "info",
+      "passed": true,
+      "evidence": "响应头中未出现 Set-Cookie",
+      "description": "没有需要检查的 Cookie。",
+      "remediation": ""
+    },
+    {
+      "check_id": "cookie.httponly",
+      "title": "响应未设置 Cookie",
+      "severity": "info",
+      "passed": true,
+      "evidence": "响应头中未出现 Set-Cookie",
+      "description": "没有需要检查的 Cookie。",
+      "remediation": ""
+    },
+    {
+      "check_id": "cookie.samesite",
+      "title": "响应未设置 Cookie",
+      "severity": "info",
+      "passed": true,
+      "evidence": "响应头中未出现 Set-Cookie",
+      "description": "没有需要检查的 Cookie。",
+      "remediation": ""
+    },
+    {
+      "check_id": "cors.policy",
+      "title": "未观察到 CORS 放行配置",
+      "severity": "info",
+      "passed": true,
+      "evidence": "响应头中未出现 Access-Control-Allow-Origin",
+      "description": "没有允许浏览器跨域读取响应的 CORS 配置。",
+      "remediation": ""
+    },
+    {
+      "check_id": "info.server",
+      "title": "Server 响应头存在但未发现版本号",
+      "severity": "info",
+      "passed": true,
+      "evidence": "Server: cloudflare",
+      "description": "响应头暴露了服务器软件名称，但没有明显版本号；仍可评估是否需要隐藏。",
+      "remediation": ""
+    },
+    {
+      "check_id": "info.tech_stack",
+      "title": "未发现常见技术栈泄露响应头",
+      "severity": "info",
+      "passed": true,
+      "evidence": "未出现 X-Powered-By, X-AspNet-Version, X-AspNetMvc-Version, X-Generator",
+      "description": "未观察到 X-Powered-By 等常见技术栈标识。",
+      "remediation": ""
+    },
+    {
+      "check_id": "tls.certificate",
+      "title": "TLS 证书有效且与域名匹配（剩余 54 天）",
+      "severity": "info",
+      "passed": true,
+      "evidence": "证书到期时间: 2027-02-22T23:53:08+00:00（54 天后）",
+      "description": "证书链和主机名校验通过，且距离到期还有充足时间。",
+      "remediation": ""
+    },
+    {
+      "check_id": "tls.protocol",
+      "title": "TLS 协议版本为 TLSv1.3",
+      "severity": "info",
+      "passed": true,
+      "evidence": "协商协议: TLSv1.3",
+      "description": "当前协商的协议版本属于推荐使用的 TLS 1.2 / TLS 1.3。",
+      "remediation": ""
+    },
+    {
+      "check_id": "pubfile.security_txt",
+      "title": "未发现 security.txt",
+      "severity": "low",
+      "passed": false,
+      "evidence": "GET /.well-known/security.txt 返回 HTTP 404",
+      "description": "security.txt 是安全研究者向站点报告漏洞的标准渠道（RFC 9116），有助于建立负责任披露流程。",
+      "remediation": "在 /.well-known/security.txt 发布文件，至少包含 Contact 和 Expires 字段；可参考 RFC 9116。"
+    },
+    {
+      "check_id": "pubfile.robots",
+      "title": "未提供 robots.txt",
+      "severity": "info",
+      "passed": true,
+      "evidence": "GET /robots.txt 返回 HTTP 404",
+      "description": "robots.txt 是可选文件；站点没有提供它并不构成安全问题。",
+      "remediation": ""
+    }
+  ]
+}

@@ -1,8 +1,9 @@
-"""报告生成：把检查结果转换成终端文本或 JSON。"""
+"""报告生成：汇总统计、评分，以及文本 / JSON / Markdown 输出。"""
 
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -12,6 +13,8 @@ from weblens import __version__
 from weblens.models import Finding, Severity
 
 SEVERITY_ORDER = (Severity.HIGH, Severity.MEDIUM, Severity.LOW)
+SEVERITY_DEDUCTIONS = {Severity.HIGH: 15, Severity.MEDIUM: 7, Severity.LOW: 3}
+_MD_ESCAPE_RE = re.compile(r"([\\`*_\[\]|])")
 
 
 def _clip(text: str, limit: int = 120) -> str:
@@ -21,17 +24,41 @@ def _clip(text: str, limit: int = 120) -> str:
     return text[:limit] + "…"
 
 
+def calculate_score(findings: list[Finding]) -> tuple[int, str]:
+    """按未通过项的严重级别扣分，返回 (分数, 等级)。"""
+    deduction = sum(
+        SEVERITY_DEDUCTIONS.get(finding.severity, 0)
+        for finding in findings
+        if not finding.passed
+    )
+    score = max(0, 100 - deduction)
+    if score >= 90:
+        grade = "A"
+    elif score >= 80:
+        grade = "B"
+    elif score >= 70:
+        grade = "C"
+    elif score >= 60:
+        grade = "D"
+    else:
+        grade = "F"
+    return score, grade
+
+
 def summarize(findings: list[Finding]) -> dict[str, Any]:
-    """统计通过/未通过数量，并只对未通过项按严重级别计数。"""
+    """统计通过/未通过数量、按严重级别计数，并计算评分。"""
     failed = [finding for finding in findings if not finding.passed]
     by_severity = {severity.value: 0 for severity in SEVERITY_ORDER}
     for finding in failed:
         by_severity[finding.severity.value] = by_severity.get(finding.severity.value, 0) + 1
+    score, grade = calculate_score(findings)
     return {
         "total": len(findings),
         "passed": len(findings) - len(failed),
         "failed": len(failed),
         "failed_by_severity": by_severity,
+        "score": score,
+        "grade": grade,
     }
 
 
@@ -126,6 +153,10 @@ def render_text(
             total=summary["total"],
         )
     )
+    lines.append(
+        f"评分: {summary['score']} / 100（等级 {summary['grade']}）"
+        " —— 仅基于未通过项扣分，供参考"
+    )
 
     if verbose:
         lines.append("")
@@ -137,4 +168,85 @@ def render_text(
             else:
                 lines.append(f"  {name}: {value}")
 
+    return "\n".join(lines)
+
+
+def _md_text(value: object) -> str:
+    """转义可能破坏 Markdown 结构或注入 HTML 的字符。"""
+    text = str(value).replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = _MD_ESCAPE_RE.sub(r"\\\1", text)
+    return text.replace("\n", " ")
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    """生成适合粘贴到 GitHub Issue、文档或博客的 Markdown 报告。"""
+    target = report["target"]
+    summary = report["summary"]
+    findings = report["findings"]
+    failed = [finding for finding in findings if not finding["passed"]]
+    passed = [finding for finding in findings if finding["passed"]]
+    by_severity = summary["failed_by_severity"]
+
+    lines = [
+        "# WebLens 扫描报告",
+        "",
+        f"- **目标**: `{_md_text(target['requested_url'])}`",
+        f"- **最终 URL**: `{_md_text(target['final_url'] or '（未知）')}`",
+        f"- **HTTP 状态码**: {target['status_code']}",
+        f"- **扫描时间（UTC）**: {_md_text(report['scanned_at'])}",
+        f"- **评分**: **{summary['score']} / 100（等级 {summary['grade']}）**",
+        "",
+        "## 摘要",
+        "",
+        "| 指标 | 数量 |",
+        "| --- | ---: |",
+        f"| HIGH | {by_severity['high']} |",
+        f"| MEDIUM | {by_severity['medium']} |",
+        f"| LOW | {by_severity['low']} |",
+        f"| 未通过合计 | {summary['failed']} |",
+        f"| 通过 | {summary['passed']} |",
+        f"| 检查结果总数 | {summary['total']} |",
+        "",
+        "> 评分规则：从 100 分起，每个未通过的 HIGH 扣 15 分、MEDIUM 扣 7 分、"
+        "LOW 扣 3 分，最低 0 分；90+ 为 A，80+ 为 B，70+ 为 C，60+ 为 D，其余为 F。"
+        "评分只是启发式参考，不能替代人工评估。",
+        "",
+        f"## 未通过项（{len(failed)}）",
+        "",
+    ]
+
+    if not failed:
+        lines.extend(["未发现未通过项。", ""])
+
+    for finding in failed:
+        severity = finding["severity"].upper()
+        lines.append(f"### [{severity}] {_md_text(finding['title'])}")
+        lines.append("")
+        lines.append(f"- **检查编号**: `{_md_text(finding['check_id'])}`")
+        if finding["evidence"]:
+            lines.append(f"- **证据**: {_md_text(finding['evidence'])}")
+        if finding["description"]:
+            lines.append(f"- **说明**: {_md_text(finding['description'])}")
+        if finding["remediation"]:
+            lines.append(f"- **修复建议**: {_md_text(finding['remediation'])}")
+        lines.append("")
+
+    lines.append(f"## 通过项（{len(passed)}）")
+    lines.append("")
+    if not passed:
+        lines.append("没有通过的检查项。")
+        lines.append("")
+    for finding in passed:
+        lines.append(
+            f"- [{finding['severity'].upper()}] {_md_text(finding['title'])}"
+        )
+    lines.append("")
+    lines.append("---")
+    lines.append("")
+    lines.append(
+        f"由 WebLens {report['tool']['version']} 生成。"
+        "本报告仅反映被动安全配置检查结果，请结合人工验证。"
+    )
+    lines.append("")
     return "\n".join(lines)
